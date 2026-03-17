@@ -1,94 +1,163 @@
-# TopoRAG
+# TopoRAG 🕳️
 
 [![PyPI version](https://badge.fury.io/py/toporag.svg)](https://pypi.org/project/toporag/0.1.0/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/MuLIAICHI/toporag_lib/pulls)
 
-TopoRAG is a Topological Data Analysis (TDA) library designed to detect conceptual gaps and blind spots in text documents, specifically useful for evaluating the context retrieved in Retrieval-Augmented Generation (RAG) pipelines.
+> **Find what your RAG system is missing — before your LLM makes things up.**
 
-By using Persistent Homology (via Ripser), it identifies topological "holes" in the semantic embedding space of your text, and then uses an LLM to label those missing concepts.
+TopoRAG is a Python library that uses **Topological Data Analysis (TDA)** and **Persistent Homology** to detect conceptual gaps and blind spots in text documents. It's specifically designed for AI Engineers who want to validate that retrieved context is complete before feeding it to an LLM.
 
-## Installation
+---
+
+## 🧠 The Problem It Solves
+
+When you build a RAG system, your vector database retrieves the *nearest* chunks — but "nearest" doesn't mean "complete". There can be a **topological hole** in the middle of your retrieved context: a concept that makes the logical sequence coherent that happened to not be in your database.
+
+When you send that holey context to an LLM, it **halluccinates the missing part**.
+
+TopoRAG detects those holes *before* the LLM ever sees the context.
+
+---
+
+## 🚀 Installation
 
 ```bash
 pip install toporag
 ```
 
-*(Note: Currently in development, install from source)*
-```bash
-git clone <repository>
-cd toporag_lib
-pip install -e .
-```
-
-## Setup
-
-You need an OpenAI API key for text embeddings (`text-embedding-3-small`) and gap labeling (`gpt-4o-mini`). 
-
+Set your OpenAI API key:
 ```bash
 export OPENAI_API_KEY="sk-..."
 ```
 
-## Basic Usage
+---
+
+## ⚡ Quick Start
 
 ```python
 import asyncio
 from toporag import TopoAnalyzer
 
 async def main():
-    analyzer = TopoAnalyzer() # Automatically picks up OPENAI_API_KEY
-    
-    texto = """
-    We started the project with great enthusiasm. The team was assembled, 
-    requirements were gathered, and we had a solid plan for the architecture.
-    
-    Finally, we deployed the application to production and celebrated our success. 
-    The customers loved the final result and our metrics improved dramatically.
-    """
-    
-    gaps = await analyzer.analyze_text(texto)
-    for gap in gaps:
-        print(f"Missing Topic: {gap['topic_label']}")
-        print(f"Explanation: {gap['explanation']}")
-        print("---")
+    analyzer = TopoAnalyzer()  # Picks up OPENAI_API_KEY automatically
 
-if __name__ == "__main__":
-    asyncio.run(main())
+    # Your RAG-retrieved context chunks
+    chunks = [
+        "The user signed up and verified their email.",
+        "They upgraded their subscription to Pro.",
+        # <- There's a gap here. They never actually used the product!
+        "They exported the final report as a PDF.",
+        "They logged out."
+    ]
+
+    gaps = await analyzer.analyze_segments(chunks)
+    for gap in gaps:
+        print(f"⚠️  Missing: {gap['topic_label']}")
+        print(f"   Why: {gap['explanation']}")
+        print(f"   Fix: {gap['suggested_content']}")
+
+asyncio.run(main())
 ```
 
-## API
-
-### `TopoAnalyzer.analyze_text(text: str, threshold: float = 0.15, max_holes: int = 5, generate_suggestions: bool = True)`
-Splits the text into segments, embeds them, finds gaps with persistence above `threshold`, and uses the LLM to label up to `max_holes` gaps.
-
-### `TopoAnalyzer.analyze_url(url: str, ...)`
-Scrapes the URL for readable text and runs the topological analysis.
-
-### `TopoAnalyzer.analyze_segments(segments: List[str], ...)`
-Runs the analysis directly on a pre-chunked list of strings.
+**Output:**
+```
+⚠️  Missing: Product Usage & Core Workflow
+   Why: The context jumps from billing to exporting a report, completely skipping how the user actually used the platform.
+   Fix: The user uploaded their dataset, configured the analysis settings, and ran the processing pipeline.
+```
 
 ---
 
-## 🏗️ Architecture
+## 📚 Examples
 
-TopoRAG operates in 4 steps:
-1. **Chunking**: Input text is split into semantic segments.
-2. **Embedding**: Segments are embedded using `text-embedding-3-small`.
-3. **Topological Data Analysis (TDA)**: We use **Ripser** to compute the Persistent Homology (H1 holes) of the embedding space. If the dataset is too small, we gracefully fall back to a Local Outlier Factor (LOF) approach to find sparse regions.
-4. **Labeling**: The geometric "holes" are passed to `gpt-4o-mini` along with the nearest-neighbor text segments to generate a human-readable explanation of what is missing.
+The [`examples/`](./examples/) folder contains ready-to-run scripts:
+
+| File | Description |
+|------|-------------|
+| [`basic_usage.py`](./examples/basic_usage.py) | Minimal example — analyze a raw text string |
+| [`ai_engineer_test.py`](./examples/ai_engineer_test.py) | Real-world scenario: an AI engineer validating RAG context chunks before LLM inference |
+
+To run an example:
+```bash
+git clone https://github.com/MuLIAICHI/toporag_lib.git
+cd toporag_lib
+pip install -e .
+export OPENAI_API_KEY="sk-..."
+python examples/basic_usage.py
+```
+
+---
+
+## 🛠️ API Reference
+
+### `TopoAnalyzer.analyze_text(text, threshold=0.15, max_holes=5, generate_suggestions=True)`
+Splits raw text into segments, embeds them, and finds topological gaps.
+
+### `TopoAnalyzer.analyze_url(url, ...)`
+Scrapes a URL for readable text and runs the full analysis.
+
+### `TopoAnalyzer.analyze_segments(segments, ...)`
+Runs the analysis on a pre-chunked `List[str]`. Best for validating documents already retrieved by a RAG pipeline.
+
+**Parameters:**
+- `threshold` *(float, default=0.15)*: Minimum persistence for a hole to be reported. Lower = more sensitive. For small document sets (< 10 chunks), try `0.05`.
+- `max_holes` *(int, default=5)*: Maximum number of gaps to return.
+- `generate_suggestions` *(bool, default=True)*: Whether to ask the LLM to suggest content that would fill the gap.
+
+**Returns:** `List[Dict]` with fields: `topic_label`, `explanation`, `suggested_content`, `persistence`, `rank`.
+
+---
+
+## 🏗️ How It Works
+
+```
+Raw Text / URL / Chunks
+       ↓
+   split_text()         ← paragraph-aware chunking
+       ↓
+  OpenAI Embeddings     ← text-embedding-3-small
+       ↓
+   PCA Reduction        ← reduce to min(10, n-1) dims
+       ↓
+   Ripser (TDA)         ← persistent homology, H1 holes
+       ↓  (fallback)
+  LOF Outlier Detect   ← if Ripser fails, LOF finds sparse regions
+       ↓
+  GPT-4o-mini Labels   ← names and explains each hole using nearby context
+       ↓
+  List of Gaps 🕳️
+```
+
+---
+
+## 🗺️ Roadmap
+
+- [ ] Support for HuggingFace local embedding models (no OpenAI key needed)
+- [ ] Async streaming progress callbacks for large document sets
+- [ ] LangChain & LlamaIndex integration wrappers
+- [ ] CLI: `toporag analyze --file report.txt`
+- [ ] Richer persistence diagrams as output options
+
+Have an idea? [Open an issue](https://github.com/MuLIAICHI/toporag_lib/issues) or vote on existing ones!
+
+---
 
 ## 🤝 Contributing
 
-We welcome contributions! Whether it's adding support for new embedding models (like open-source HuggingFace models), improving the TDA fallback heuristics, or fixing bugs.
+Contributions of any kind are welcome — bug fixes, new embedding model adapters, better TDA heuristics, or examples!
 
-**To contribute:**
-1. Fork the repository.
-2. Create a new branch (`git checkout -b feature/amazing-feature`).
-3. Make your changes and add tests if applicable.
-4. Commit your changes (`git commit -m 'Add amazing feature'`).
-5. Push to the branch (`git push origin feature/amazing-feature`).
-6. Open a Pull Request!
+1. Fork the repo
+2. Create a branch: `git checkout -b feature/my-feature`
+3. Make your changes and commit: `git commit -m 'feat: add my feature'`
+4. Push: `git push origin feature/my-feature`
+5. Open a Pull Request 🎉
 
-If you find a bug or have a feature request, please [open an issue](https://github.com/MuLIAICHI/toporag_lib/issues). 
+Found a bug? [Open an issue](https://github.com/MuLIAICHI/toporag_lib/issues). Have a question? Start a [Discussion](https://github.com/MuLIAICHI/toporag_lib/discussions).
+
+---
 
 ## ⚖️ License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details. Building enterprise tools on top of this library? Go for it!
+MIT — see [LICENSE](LICENSE). Use this freely in personal or commercial projects.
