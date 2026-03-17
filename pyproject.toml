@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "toporag"
+version = "0.1.0"
+description = "A topological data analysis library for detecting knowledge gaps in RAG systems."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [
+  {name = "Mustapha LIAICHI"},
+]
+dependencies = [
+    "numpy>=1.20.0",
+    "scikit-learn>=1.0.0",
+    "ripser>=0.6.0",
+    "openai>=1.0.0",
+    "httpx>=0.20.0",
+    "beautifulsoup4>=4.10.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/MuLIAICHI/toporag"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/toporag"]
