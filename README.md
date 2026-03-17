@@ -1,5 +1,7 @@
 # TopoRAG
 
+[![PyPI version](https://badge.fury.io/py/toporag.svg)](https://pypi.org/project/toporag/0.1.0/)
+
 TopoRAG is a Topological Data Analysis (TDA) library designed to detect conceptual gaps and blind spots in text documents, specifically useful for evaluating the context retrieved in Retrieval-Augmented Generation (RAG) pipelines.
 
 By using Persistent Homology (via Ripser), it identifies topological "holes" in the semantic embedding space of your text, and then uses an LLM to label those missing concepts.
